@@ -87,7 +87,7 @@ export const updateSubject = async (req, res) => {
         name: name?.trim(),
         description: description?.trim(),
       },
-      { new: true }
+      { returnDocument: 'after' }
     );
 
     if (!subject) {
@@ -176,7 +176,7 @@ export const updateLecture = async (req, res) => {
         name: name?.trim(),
         description: description?.trim(),
       },
-      { new: true }
+      { returnDocument: 'after' }
     );
 
     if (!lecture) {

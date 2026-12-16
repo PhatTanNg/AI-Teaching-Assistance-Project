@@ -1,4 +1,4 @@
-import { aiKey, aiModel, chatUrl, chatBody } from '../../libs/ai.js';
+import { aiKey, aiModel, chatUrl, chatBody, aiFetch } from '../../libs/ai.js';
 import mongoose from 'mongoose';
 import Transcript from '../../models/Transcript.js';
 import { buildFlashcardUserPrompt, flashcardSystemPrompt } from '../prompts/flashcardPrompt.js';
@@ -42,7 +42,7 @@ const callOpenAiForFlashcards = async ({ transcriptText, count, difficulty }) =>
   }
 
   const model = aiModel();
-  const response = await fetch(chatUrl(), {
+  const response = await aiFetch(chatUrl(), {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
@@ -62,7 +62,6 @@ const callOpenAiForFlashcards = async ({ transcriptText, count, difficulty }) =>
   });
 
   const payload = await response.json();
-  console.log('[REVISION][FLASHCARD][AI_RAW_RESPONSE]', JSON.stringify(payload));
 
   if (!response.ok) {
     throw new Error(payload?.error?.message || 'OpenAI request failed');

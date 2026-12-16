@@ -1,4 +1,4 @@
-import { aiKey, aiModel, chatUrl, transcribeUrl, transcribeModel, chatBody } from '../libs/ai.js';
+import { aiKey, aiModel, chatUrl, transcribeUrl, transcribeModel, chatBody, aiFetch, publicAiError } from '../libs/ai.js';
 import FormData from 'form-data';
 import axios from 'axios';
 
@@ -18,7 +18,7 @@ export const analyzeKeywordsHandler = async (req, res) => {
 
     const systemPrompt = KEYWORD_PROMPTS[language] || KEYWORD_PROMPTS.en;
 
-    const response = await fetch(chatUrl(), {
+    const response = await aiFetch(chatUrl(), {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${apiKey}` },
       body: JSON.stringify(chatBody({
@@ -103,7 +103,7 @@ export const transcribeWithWhisper = async (req, res) => {
     if (err.response) {
       const details = JSON.stringify(err.response.data);
       console.error('Whisper error:', err.response.status, details);
-      return res.status(502).json({ error: 'Whisper transcription failed', details });
+      return res.status(502).json({ error: publicAiError(err.response.status) });
     }
     console.error('Whisper error:', err.message);
     return res.status(500).json({ error: 'Transcription failed', details: err.message });
@@ -138,7 +138,7 @@ export const correctTranscriptHandler = async (req, res) => {
       systemPrompt += `\n\nNgữ cảnh:\n${contextParts.join('\n')}\nDùng ngữ cảnh trên để sửa đúng thuật ngữ chuyên ngành.`;
     }
 
-    const response = await fetch(chatUrl(), {
+    const response = await aiFetch(chatUrl(), {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${apiKey}` },
       body: JSON.stringify(chatBody({
@@ -153,8 +153,8 @@ export const correctTranscriptHandler = async (req, res) => {
     });
 
     if (!response.ok) {
-      const errText = await response.text();
-      return res.status(502).json({ error: 'AI correction failed', details: errText });
+      const body = await response.json().catch(() => ({}));
+      return res.status(502).json({ error: body.error?.message || 'AI correction failed' });
     }
 
     const data = await response.json();

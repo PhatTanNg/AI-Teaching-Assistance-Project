@@ -153,7 +153,7 @@ export async function rename(req, res) {
     const mindMap = await MindMap.findOneAndUpdate(
       { _id: id, userId: req.userId },
       { title: title.trim().slice(0, 80) },
-      { new: true, select: '-mapData' }
+      { returnDocument: 'after', select: '-mapData' }
     );
     if (!mindMap) return res.status(404).json({ message: 'Mind map not found' });
     return res.json(mindMap);
