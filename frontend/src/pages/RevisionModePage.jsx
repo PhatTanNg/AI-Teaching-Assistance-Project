@@ -8,7 +8,7 @@ import { useAuth } from '../context/AuthContext.jsx';
 import { useLanguage } from '../context/LanguageContext.jsx';
 import PageHint from '../components/PageHint.jsx';
 
-const apiBase = import.meta.env.VITE_API_BASE_URL ?? 'http://localhost:5001';
+const apiBase = import.meta.env.VITE_API_BASE_URL ?? (import.meta.env.DEV ? 'http://localhost:5001' : '');
 const tokenKey = 'aita_access_token';
 
 const getToken = () => {
@@ -16,7 +16,7 @@ const getToken = () => {
 };
 
 const apiRequest = async (path, { method = 'GET', body } = {}) => {
-  const res = await fetch(`${apiBase}${path}`, {
+  const res = await fetch(`${apiBase}/api${path}`, {
     method,
     headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${getToken()}` },
     body: body ? JSON.stringify(body) : undefined,

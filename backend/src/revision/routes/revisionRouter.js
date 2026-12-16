@@ -15,25 +15,31 @@ import {
 import { generateAnkiCsv, generateSetPdf } from '../services/exportService.js';
 import { validateIdParam } from '../validators/revisionValidator.js';
 
+import { aiLimiter } from '../../middlewares/limits.js';
+import {
+  requireOwnFlashcard, requireOwnQuestions, requireOwnSet, requireSelf, useSignedInStudent,
+} from '../ownership.js';
+
 const router = express.Router();
 
 router.use(protectedRoute);
+router.use(useSignedInStudent);
 
-router.post('/flashcards/generate', generateFlashcards);
-router.post('/mcq/generate', generateMcqs);
+router.post('/flashcards/generate', aiLimiter, generateFlashcards);
+router.post('/mcq/generate', aiLimiter, generateMcqs);
 
 router.get('/sets', listSets);
-router.get('/sets/:setId', getSetMetadata);
-router.get('/flashcards/:setId', listFlashcardsBySet);
-router.get('/mcq/:setId', listMcqsBySet);
+router.get('/sets/:setId', requireOwnSet, getSetMetadata);
+router.get('/flashcards/:setId', requireOwnSet, listFlashcardsBySet);
+router.get('/mcq/:setId', requireOwnSet, listMcqsBySet);
 
-router.post('/mcq/submit', submitMcqs);
-router.post('/flashcard/rate', rateFlashcard);
+router.post('/mcq/submit', requireOwnQuestions, submitMcqs);
+router.post('/flashcard/rate', requireOwnFlashcard, rateFlashcard);
 
-router.get('/progress/:studentId', getProgress);
-router.get('/weak-topics/:studentId', getWeakTopicsForStudent);
+router.get('/progress/:studentId', requireSelf, getProgress);
+router.get('/weak-topics/:studentId', requireSelf, getWeakTopicsForStudent);
 
-router.get('/export/pdf/:setId', async (req, res) => {
+router.get('/export/pdf/:setId', requireOwnSet, async (req, res) => {
   try {
     const validation = validateIdParam(req.params.setId);
     if (!validation.valid) {
@@ -55,7 +61,7 @@ router.get('/export/pdf/:setId', async (req, res) => {
   }
 });
 
-router.get('/export/anki/:setId', async (req, res) => {
+router.get('/export/anki/:setId', requireOwnSet, async (req, res) => {
   try {
     const validation = validateIdParam(req.params.setId);
     if (!validation.valid) {

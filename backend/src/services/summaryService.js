@@ -1,3 +1,5 @@
+import { aiKey, aiModel, chatUrl } from '../libs/ai.js';
+
 /**
  * Summary Service
  * Handles automatic summarization of transcripts using OpenAI API.
@@ -15,7 +17,7 @@
  */
 export const generateSummary = async (transcript, { subject = '', date = '', targetLanguage = '' } = {}) => {
   // Load API key from environment variable
-  const apiKey = process.env.OPENAI_API_KEY;
+  const apiKey = aiKey();
 
   if (!apiKey) {
     throw new Error('OPENAI_API_KEY environment variable is not set');
@@ -34,14 +36,14 @@ export const generateSummary = async (transcript, { subject = '', date = '', tar
     : 'Detect the language of the transcript and write ALL notes in that language (Vietnamese or English). Section headings must also be in the detected language.';
 
   try {
-    const response = await fetch('https://api.openai.com/v1/chat/completions', {
+    const response = await fetch(chatUrl(), {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
         'Authorization': `Bearer ${apiKey}`,
       },
       body: JSON.stringify({
-        model: 'gpt-3.5-turbo',
+        model: aiModel(),
         messages: [
           {
             role: 'system',

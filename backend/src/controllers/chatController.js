@@ -1,3 +1,5 @@
+import { aiKey, aiModel, chatUrl } from '../libs/ai.js';
+
 const SYSTEM_PROMPT = `You are Kiki 🐒, a helpful study monkey and AI tutor for university students. Your personality:
 - Friendly, encouraging, and occasionally playful (use 🐒 or 🍌 sparingly)
 - Academic and precise — you help students understand lecture content deeply
@@ -33,7 +35,7 @@ export const chatStreamHandler = async (req, res) => {
     return res.status(400).json({ error: 'messages is required' });
   }
 
-  const apiKey = process.env.OPENAI_API_KEY;
+  const apiKey = aiKey();
   if (!apiKey) return res.status(500).json({ error: 'OpenAI API key not configured' });
 
   // Set SSE headers
@@ -44,11 +46,11 @@ export const chatStreamHandler = async (req, res) => {
   res.flushHeaders();
 
   try {
-    const openaiRes = await fetch('https://api.openai.com/v1/chat/completions', {
+    const openaiRes = await fetch(chatUrl(), {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${apiKey}` },
       body: JSON.stringify({
-        model: process.env.OPENAI_MODEL || 'gpt-4o-mini',
+        model: aiModel(),
         stream: true,
         temperature: 0.7,
         max_tokens: 800,

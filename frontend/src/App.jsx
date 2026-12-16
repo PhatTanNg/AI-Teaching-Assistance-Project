@@ -38,7 +38,7 @@ function AppLayout() {
     if (!user?.email || resendingVerify) return;
     setResendingVerify(true);
     try {
-      const res = await fetch(`${import.meta.env.VITE_API_BASE_URL || 'http://localhost:5001'}/api/auth/resend-verification`, {
+      const res = await fetch(`${import.meta.env.VITE_API_BASE_URL ?? (import.meta.env.DEV ? 'http://localhost:5001' : '')}/api/auth/resend-verification`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ email: user.email }),

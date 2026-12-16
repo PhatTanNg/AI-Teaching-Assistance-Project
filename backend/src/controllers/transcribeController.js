@@ -1,4 +1,4 @@
-import { SpeechClient } from '@google-cloud/speech';
+import { aiKey, aiModel, chatUrl, transcribeUrl, transcribeModel } from '../libs/ai.js';
 import FormData from 'form-data';
 import axios from 'axios';
 
@@ -13,16 +13,16 @@ export const analyzeKeywordsHandler = async (req, res) => {
     const { transcript, language = 'vi' } = req.body;
     if (!transcript?.trim()) return res.status(400).json({ error: 'No transcript provided' });
 
-    const apiKey = process.env.OPENAI_API_KEY;
+    const apiKey = aiKey();
     if (!apiKey) return res.status(500).json({ error: 'OpenAI API key not configured' });
 
     const systemPrompt = KEYWORD_PROMPTS[language] || KEYWORD_PROMPTS.en;
 
-    const response = await fetch('https://api.openai.com/v1/chat/completions', {
+    const response = await fetch(chatUrl(), {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${apiKey}` },
       body: JSON.stringify({
-        model: process.env.OPENAI_MODEL || 'gpt-4o-mini',
+        model: aiModel(),
         temperature: 0,
         max_tokens: 500,
         messages: [
@@ -65,31 +65,6 @@ const ALLOWED_TYPES = [
   'audio/webm', 'video/webm',
 ];
 
-// ── Original Google STT (kept as backup) ─────────────────────────────────────
-export const transcribe = async (req, res) => {
-  try {
-    if (!req.file) return res.status(400).json({ error: 'No audio file provided' });
-
-    if (!ALLOWED_TYPES.includes(req.file.mimetype)) {
-      return res.status(400).json({ error: 'Unsupported audio format.' });
-    }
-
-    const client = new SpeechClient();
-    const audioBytes = req.file.buffer.toString('base64');
-    const [response] = await client.recognize({
-      audio: { content: audioBytes },
-      config: { encoding: 'LINEAR16', sampleRateHertz: 16000, languageCode: 'en-US' },
-    });
-    const transcript = response.results
-      ? response.results.map(r => r.alternatives[0].transcript).join(' ')
-      : '';
-    return res.json({ transcript });
-  } catch (err) {
-    console.error('Google STT error:', err.message);
-    return res.status(500).json({ error: 'Transcription failed', details: err.message });
-  }
-};
-
 // ── Whisper API (file upload, multi-language) ─────────────────────────────────
 export const transcribeWithWhisper = async (req, res) => {
   try {
@@ -99,7 +74,7 @@ export const transcribeWithWhisper = async (req, res) => {
       return res.status(400).json({ error: 'Unsupported audio format.' });
     }
 
-    const apiKey = process.env.OPENAI_API_KEY;
+    const apiKey = aiKey();
     if (!apiKey) return res.status(500).json({ error: 'OpenAI API key not configured' });
 
     const language = req.body?.language || 'vi'; // vi | en | ga
@@ -116,10 +91,10 @@ export const transcribeWithWhisper = async (req, res) => {
     const ext = extMap[req.file.mimetype] || 'mp3';
     const form = new FormData();
     form.append('file', req.file.buffer, { filename: `audio.${ext}`, contentType: req.file.mimetype });
-    form.append('model', 'whisper-1');
+    form.append('model', transcribeModel());
     form.append('language', language);
 
-    const { data } = await axios.post('https://api.openai.com/v1/audio/transcriptions', form, {
+    const { data } = await axios.post(transcribeUrl(), form, {
       headers: { Authorization: `Bearer ${apiKey}`, ...form.getHeaders() },
     });
 
@@ -147,7 +122,7 @@ export const correctTranscriptHandler = async (req, res) => {
     const { text, language = 'vi', topic, keywords } = req.body;
     if (!text?.trim()) return res.status(400).json({ error: 'No text provided' });
 
-    const apiKey = process.env.OPENAI_API_KEY;
+    const apiKey = aiKey();
     if (!apiKey) return res.status(500).json({ error: 'OpenAI API key not configured' });
 
     let systemPrompt = CORRECTION_PROMPTS[language] || CORRECTION_PROMPTS.en;
@@ -163,11 +138,11 @@ export const correctTranscriptHandler = async (req, res) => {
       systemPrompt += `\n\nNgữ cảnh:\n${contextParts.join('\n')}\nDùng ngữ cảnh trên để sửa đúng thuật ngữ chuyên ngành.`;
     }
 
-    const response = await fetch('https://api.openai.com/v1/chat/completions', {
+    const response = await fetch(chatUrl(), {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${apiKey}` },
       body: JSON.stringify({
-        model: process.env.OPENAI_MODEL || 'gpt-4o-mini',
+        model: aiModel(),
         temperature: 0.2,
         max_tokens: 2000,
         messages: [

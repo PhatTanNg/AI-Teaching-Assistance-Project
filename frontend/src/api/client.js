@@ -1,4 +1,5 @@
-const defaultBaseUrl = 'http://localhost:5001';
+// In production /api/* is proxied by Vercel, so requests stay on the same origin.
+const defaultBaseUrl = import.meta.env.DEV ? 'http://localhost:5001' : '';
 const baseUrl = import.meta.env.VITE_API_BASE_URL ?? defaultBaseUrl;
 const AUTH_TOKEN_KEY = 'aita_access_token';
 
