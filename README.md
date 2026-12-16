@@ -13,19 +13,21 @@ An AI-powered lecture companion for students. Record or upload lectures, get rea
 ```
 Browser (React / Vercel)
         │
-        ├─ REST / SSE ──► Node.js API (Render :5001)
-        │                         │
-        │                         ├─ MongoDB Atlas
-        │                         ├─ OpenAI API  (GPT-4o-mini, Whisper)
-        │                         ├─ Resend      (transactional email)
-        │                         └─ /api/analyze proxy ──► Python NLP (Render :10000)
-        │
-        └─ WebSocket ──► /ws/realtime-proxy (Node backend)
-                                  │
-                                  └─ Google Cloud Speech-to-Text (streaming)
+        └─ REST / SSE  /api/* ──► Node.js API (Render)
+                                     ├─ MongoDB Atlas
+                                     ├─ OpenAI-compatible AI API (chat + Whisper)
+                                     ├─ Resend (optional email)
+                                     └─ /api/transcribe/analyze ──► Python NLP (Render)
 ```
 
-**Frontend** is deployed to Vercel. All `/api/*` calls are proxied to the Node backend on Render via `vercel.json` rewrites. The Python NLP service is a separate Render web service.
+Vercel serves the frontend and proxies `/api/*` to the Node service (`vercel.json`). `render.yaml` describes both backend services on Render's free plan, so the first request after a quiet period can take up to a minute.
+
+## Security
+
+- Every record addressed by id is checked against the signed-in user (another user's id returns 404).
+- All AI endpoints require sign-in and have a per-user daily limit; auth endpoints are rate limited.
+- `helmet`, an explicit CORS allow-list, and no tokens in logs.
+- API tests in `backend/test` cover these rules and run in GitHub Actions.
 
 ---
 
@@ -41,8 +43,8 @@ Browser (React / Vercel)
 | Animation | Rive (@rive-app/react-canvas) |
 | Backend | Node.js 18+ + Express 5, MongoDB + Mongoose |
 | Python NLP | Flask + NLTK (POS tagging, noun extraction, Wikipedia lookup) |
-| AI / Speech | OpenAI GPT-4o-mini (chat, correction, mind map, notes, summaries), Whisper (file transcription) |
-| Realtime | Web Speech API (live recording), SSE (AI chat), WebSocket (Google Cloud STT) |
+| AI / Speech | Any OpenAI-compatible API (OpenAI or Groq) for chat, correction, mind maps, notes, summaries; Whisper for file transcription |
+| Realtime | Web Speech API (live recording), SSE (AI chat) |
 | Auth | JWT (access token in `localStorage`), Resend (email verification, password reset) |
 | Deployment | Vercel (frontend), Render (Node + Python backends) |
 
@@ -97,9 +99,8 @@ Browser (React / Vercel)
 - Python 3.8+
 - npm
 - MongoDB instance (local or Atlas)
-- OpenAI API key
+- An API key for OpenAI, or a free Groq key
 - Resend API key (for email — optional for local dev, required for email flows)
-- Google Cloud credentials JSON (optional — only for WebSocket STT path)
 
 ---
 
@@ -114,30 +115,9 @@ cp .env.example .env   # fill in your values
 npm run dev            # http://localhost:5001
 ```
 
-**Required `.env` variables:**
+The variables are documented in `backend/.env.example`. Required: `MONGODB_CONNECTIONSTRING`, `ACCESS_TOKEN_SECRET` and `AI_API_KEY` (or `OPENAI_API_KEY`). For Groq also set `AI_BASE_URL=https://api.groq.com/openai/v1`, `AI_MODEL` and `AI_TRANSCRIBE_MODEL`.
 
-```
-MONGO_URI=mongodb://localhost:27017/ai-teaching-app
-JWT_SECRET=your_secret
-OPENAI_API_KEY=sk-...
-PORT=5001
-NODE_ENV=development
-FRONTEND_URL=http://localhost:5173
-```
-
-**Optional `.env` variables:**
-
-```
-# Email (required for signup verification + password reset)
-RESEND_API_KEY=re_...
-EMAIL_FROM=AITA <noreply@yourdomain.com>
-
-# Python NLP service (defaults to http://localhost:5002 in dev)
-PYTHON_BACKEND_URL=http://localhost:5002
-
-# Google Cloud Speech-to-Text (WebSocket path)
-GOOGLE_APPLICATION_CREDENTIALS=/path/to/google-credentials.json
-```
+Run the tests with `npm test` (uses a throwaway in-memory MongoDB, no keys needed).
 
 ### 2. Python NLP Backend
 
@@ -200,7 +180,7 @@ Launches all three services (Node backend :5001, Python backend :5002, frontend 
 │   │   │   ├── services/        # flashcardService, mcqService, srsService, exportService, progressService
 │   │   │   ├── prompts/
 │   │   │   └── routes/
-│   │   └── server.js            # Entry point + WebSocket + /api/analyze proxy
+│   │   └── server.js            # Starts the app; routes live in app.js
 │   └── .env.example
 ├── python-backend/
 │   └── app.py                   # Flask + NLTK keyword extraction → /api/analyze
@@ -273,18 +253,18 @@ Launches all three services (Node backend :5001, Python backend :5002, frontend 
 
 | Method | Path | Description |
 |---|---|---|
-| POST | `/revision/flashcards/generate` | Generate flashcard set from transcript |
-| POST | `/revision/mcq/generate` | Generate MCQ set from transcript |
-| GET | `/revision/sets` | List all revision sets |
-| GET | `/revision/sets/:setId` | Set metadata |
-| GET | `/revision/flashcards/:setId` | Flashcards in set |
-| GET | `/revision/mcq/:setId` | MCQs in set |
-| POST | `/revision/flashcard/rate` | Rate flashcard (SRS) |
-| POST | `/revision/mcq/submit` | Submit MCQ answers |
-| GET | `/revision/progress/:studentId` | Progress stats |
-| GET | `/revision/weak-topics/:studentId` | Weak topic list |
-| GET | `/revision/export/pdf/:setId` | Export set as PDF |
-| GET | `/revision/export/anki/:setId` | Export flashcards as Anki CSV |
+| POST | `/api/revision/flashcards/generate` | Generate flashcard set from transcript |
+| POST | `/api/revision/mcq/generate` | Generate MCQ set from transcript |
+| GET | `/api/revision/sets` | List all revision sets |
+| GET | `/api/revision/sets/:setId` | Set metadata |
+| GET | `/api/revision/flashcards/:setId` | Flashcards in set |
+| GET | `/api/revision/mcq/:setId` | MCQs in set |
+| POST | `/api/revision/flashcard/rate` | Rate flashcard (SRS) |
+| POST | `/api/revision/mcq/submit` | Submit MCQ answers |
+| GET | `/api/revision/progress/:studentId` | Progress stats |
+| GET | `/api/revision/weak-topics/:studentId` | Weak topic list |
+| GET | `/api/revision/export/pdf/:setId` | Export set as PDF |
+| GET | `/api/revision/export/anki/:setId` | Export flashcards as Anki CSV |
 
 ### Mind Maps
 
@@ -305,20 +285,12 @@ Launches all three services (Node backend :5001, Python backend :5002, frontend 
 | POST | `/api/chat/stream` | Kiki SSE chat stream (protected) |
 | POST | `/api/analyze` | Proxy to Python NLP keyword service |
 
-### WebSocket
-
-| Path | Description |
-|---|---|
-| `ws://.../ws/realtime-proxy` | Google Cloud Speech-to-Text streaming (binary PCM audio → transcript events) |
-
----
-
 ## Troubleshooting
 
 | Problem | Fix |
 |---|---|
 | Microphone not working | Ensure Chrome or Edge has microphone permission; Firefox does not support the Web Speech API |
-| Keywords not appearing | Check `OPENAI_API_KEY` in backend `.env`; Python NLP service may be down (keywords fall back to empty array) |
+| Keywords not appearing | Check `AI_API_KEY` in backend `.env`; Python NLP service may be down (keywords fall back to empty array) |
 | "Summary / Notes generating…" | Generated asynchronously after save; refresh after a few seconds |
 | `transcribe.clickToEdit` shown as literal key | Vite HMR didn't reload locale module — do a hard refresh (Ctrl+Shift+R) |
 | Can't record after deleting transcript | Chrome Web Speech API needs a 150ms gap between `stop()` and `start()` — already handled; if stuck, refresh the page |

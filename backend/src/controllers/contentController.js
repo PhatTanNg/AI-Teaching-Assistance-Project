@@ -1,3 +1,4 @@
+import { aiKey, aiModel, chatUrl } from '../libs/ai.js';
 import Transcript from '../models/Transcript.js';
 import KeywordGroup from '../models/KeywordGroup.js';
 import Keyword from '../models/Keyword.js';
@@ -127,15 +128,15 @@ export const createTranscript = async (req, res) => {
             /[àáảãạăắặẳẵâầấẩẫậđèéẹẻẽêềếệểễìíịỉĩòóọỏõôồốộổỗơờớợởỡùúụủũưừứựửữỳýỵỷỹ]/i.test(text || '');
 
           const extractKeywordsWithGPT = async (text) => {
-            const apiKey = process.env.OPENAI_API_KEY;
+            const apiKey = aiKey();
             if (!apiKey || !text) return [];
             try {
               // Step 1: extract keyword texts only
-              const step1 = await fetch('https://api.openai.com/v1/chat/completions', {
+              const step1 = await fetch(chatUrl(), {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${apiKey}` },
                 body: JSON.stringify({
-                  model: 'gpt-3.5-turbo',
+                  model: aiModel(),
                   messages: [
                     { role: 'system', content: 'You are an educational assistant. Extract 3–8 subject-specific technical or academic keywords from the transcript. Ignore common words, names, greetings, and filler. Return ONLY a JSON array of keyword strings, e.g. ["Keyword One","Keyword Two"]. No definitions.' },
                     { role: 'user', content: `Transcript:\n${text.substring(0, 4000)}` }
@@ -155,11 +156,11 @@ export const createTranscript = async (req, res) => {
 
               // Step 2: generate definitions with language matched to each keyword text
               const langLabel = isVietnamese(keywordTexts.join(' ')) ? 'Vietnamese' : 'English';
-              const step2 = await fetch('https://api.openai.com/v1/chat/completions', {
+              const step2 = await fetch(chatUrl(), {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${apiKey}` },
                 body: JSON.stringify({
-                  model: 'gpt-3.5-turbo',
+                  model: aiModel(),
                   messages: [
                     { role: 'system', content: `You are a concise educational assistant. Write one-sentence definitions in ${langLabel}. Return ONLY valid JSON: [{"keyword":"...","definition":"..."}].` },
                     { role: 'user', content: `Define each keyword in ${langLabel}: ${JSON.stringify(keywordTexts)}\n\nContext: ${text.substring(0, 2000)}` }
@@ -457,7 +458,7 @@ export const createKeywords = async (req, res) => {
 
     const generateDefinitions = async (words, context) => {
       if (!words || words.length === 0) return {};
-      const apiKey = process.env.OPENAI_API_KEY;
+      const apiKey = aiKey();
       if (!apiKey) return {};
 
       const lang = detectLang(words.join(' '));
@@ -474,14 +475,14 @@ export const createKeywords = async (req, res) => {
       };
 
       try {
-        const resp = await fetch('https://api.openai.com/v1/chat/completions', {
+        const resp = await fetch(chatUrl(), {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',
             'Authorization': `Bearer ${apiKey}`,
           },
           body: JSON.stringify({
-            model: 'gpt-3.5-turbo',
+            model: aiModel(),
             messages: [systemMsg, userMsg],
             temperature: 0,
             max_tokens: 500,

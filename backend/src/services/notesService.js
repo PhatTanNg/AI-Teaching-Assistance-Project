@@ -1,3 +1,5 @@
+import { aiKey, aiModel, chatUrl, isOpenAI } from '../libs/ai.js';
+
 /**
  * Notes Service
  * Generates detailed Cornell-style study notes from lecture transcripts
@@ -5,7 +7,7 @@
  */
 
 export const generateNotes = async (transcript, { subject = '', date = '', targetLanguage = '' } = {}) => {
-  const apiKey = process.env.OPENAI_API_KEY;
+  const apiKey = aiKey();
   if (!apiKey) throw new Error('OPENAI_API_KEY environment variable is not set');
   if (!transcript || transcript.trim().length === 0) throw new Error('Transcript cannot be empty');
 
@@ -78,6 +80,27 @@ RULES:
 - Always include the References section with real URLs from web search
 - The Main Notes section must be detailed and comprehensive, not a summary
 - Do NOT include any text outside the markdown notes`;
+
+  if (!isOpenAI()) {
+    // No web search here, so the model must not invent reference links.
+    const res = await fetch(chatUrl(), {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${apiKey}` },
+      body: JSON.stringify({
+        model: aiModel(),
+        max_tokens: 3000,
+        messages: [
+          { role: 'system', content: `${systemPrompt}\n\nWeb search is not available: omit the References section and never invent URLs.` },
+          { role: 'user', content: `${subjectHint}\n\nTranscript:\n\n${transcript}` },
+        ],
+      }),
+    });
+    const body = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(body.error?.message || `AI API error: ${res.status}`);
+    const text = body.choices?.[0]?.message?.content?.trim();
+    if (!text) throw new Error('No notes generated');
+    return text;
+  }
 
   // Use OpenAI Responses API with web_search_preview tool
   const response = await fetch('https://api.openai.com/v1/responses', {

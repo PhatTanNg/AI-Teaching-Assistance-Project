@@ -1,25 +1,47 @@
+# Render Blueprint: both services run on the free plan.
+# Values marked "sync: false" are typed into the Render dashboard, never committed.
 services:
   - type: web
-    name: ai-teaching-node-backend
+    name: ai-teaching-assistance-project   # vercel.json proxies /api to this URL
     runtime: node
+    plan: free
+    region: frankfurt
     rootDir: backend
-    buildCommand: npm install
-    startCommand: npm run dev
+    buildCommand: npm ci --omit=dev
+    startCommand: npm start
+    healthCheckPath: /api/health
     envVars:
       - key: NODE_ENV
         value: production
+      - key: FRONTEND_URL
+        value: https://ai-teaching-assistance-project.vercel.app
+      - key: MONGODB_CONNECTIONSTRING
+        sync: false
+      - key: ACCESS_TOKEN_SECRET
+        generateValue: true
+      - key: AI_BASE_URL
+        value: https://api.groq.com/openai/v1
+      - key: AI_API_KEY
+        sync: false
+      - key: AI_MODEL
+        value: llama-3.3-70b-versatile
+      - key: AI_TRANSCRIBE_MODEL
+        value: whisper-large-v3-turbo
       - key: PYTHON_BACKEND_URL
         fromService:
-          name: ai-teaching-python-backend
           type: web
-          property: url
+          name: aita-keyword-service
+          envVarKey: RENDER_EXTERNAL_URL
 
   - type: web
-    name: ai-teaching-python-backend
+    name: aita-keyword-service
     runtime: python
+    plan: free
+    region: frankfurt
     rootDir: python-backend
     buildCommand: pip install -r requirements.txt
-    startCommand: gunicorn --bind 0.0.0.0:10000 app:app
+    startCommand: gunicorn --bind 0.0.0.0:$PORT app:app
+    healthCheckPath: /api/health
     envVars:
       - key: FLASK_ENV
         value: production

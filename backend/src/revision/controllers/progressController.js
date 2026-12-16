@@ -8,7 +8,7 @@ import { validateIdParam } from '../validators/revisionValidator.js';
 
 export const listSets = async (req, res) => {
   try {
-    const studentId = req.query.student_id;
+    const studentId = String(req.userId);
     const validation = validateIdParam(studentId);
     if (!validation.valid) {
       return res.status(400).json({ errors: validation.errors });

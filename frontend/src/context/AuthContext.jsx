@@ -4,7 +4,7 @@ import { apiClient } from '../api/client.js';
 const AuthContext = createContext(null);
 
 const AUTH_TOKEN_KEY = 'aita_access_token';
-const baseUrl = import.meta.env.VITE_API_BASE_URL ?? 'http://localhost:5001';
+const baseUrl = import.meta.env.VITE_API_BASE_URL ?? (import.meta.env.DEV ? 'http://localhost:5001' : '');
 
 const readStoredToken = () => {
   if (typeof window === 'undefined') return null;

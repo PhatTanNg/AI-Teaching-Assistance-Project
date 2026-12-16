@@ -1,3 +1,4 @@
+import { aiKey, aiModel, chatUrl } from '../../libs/ai.js';
 import mongoose from 'mongoose';
 import Transcript from '../../models/Transcript.js';
 import { buildMcqUserPrompt, mcqSystemPrompt } from '../prompts/mcqPrompt.js';
@@ -39,13 +40,13 @@ const parseJsonContent = (text) => {
 };
 
 const callOpenAiForMcqs = async ({ transcriptText, count, difficulty }) => {
-  const apiKey = process.env.OPENAI_API_KEY;
+  const apiKey = aiKey();
   if (!apiKey) {
     throw new Error('OPENAI_API_KEY is not configured');
   }
 
-  const model = process.env.OPENAI_MODEL || 'gpt-4o-mini';
-  const response = await fetch('https://api.openai.com/v1/chat/completions', {
+  const model = aiModel();
+  const response = await fetch(chatUrl(), {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',

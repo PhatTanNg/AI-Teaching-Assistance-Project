@@ -1,7 +1,6 @@
+import { aiKey, aiModel, chatUrl } from '../libs/ai.js';
 import crypto from 'crypto';
 
-const OPENAI_API_URL = 'https://api.openai.com/v1/chat/completions';
-const MODEL = process.env.OPENAI_MODEL || 'gpt-4o-mini';
 const MAX_TOKENS_PER_CHUNK = 3000; // ~3000 tokens ≈ ~12000 chars
 
 // Rough token estimate (1 token ≈ 4 chars for English/Vietnamese)
@@ -28,14 +27,14 @@ function chunkText(text) {
 }
 
 async function callOpenAI(messages, retryOnce = true) {
-  const response = await fetch(OPENAI_API_URL, {
+  const response = await fetch(chatUrl(), {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
-      Authorization: `Bearer ${process.env.OPENAI_API_KEY}`,
+      Authorization: `Bearer ${aiKey()}`,
     },
     body: JSON.stringify({
-      model: MODEL,
+      model: aiModel(),
       messages,
       response_format: { type: 'json_object' },
       temperature: 0.3,
