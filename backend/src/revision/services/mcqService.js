@@ -1,4 +1,4 @@
-import { aiKey, aiModel, chatUrl } from '../../libs/ai.js';
+import { aiKey, aiModel, chatUrl, chatBody } from '../../libs/ai.js';
 import mongoose from 'mongoose';
 import Transcript from '../../models/Transcript.js';
 import { buildMcqUserPrompt, mcqSystemPrompt } from '../prompts/mcqPrompt.js';
@@ -52,14 +52,14 @@ const callOpenAiForMcqs = async ({ transcriptText, count, difficulty }) => {
       'Content-Type': 'application/json',
       Authorization: `Bearer ${apiKey}`,
     },
-    body: JSON.stringify({
+    body: JSON.stringify(chatBody({
       model,
       response_format: { type: 'json_object' },
       messages: [
         { role: 'system', content: mcqSystemPrompt },
         { role: 'user', content: buildMcqUserPrompt({ count, difficulty, transcriptText }) },
       ],
-    }),
+    })),
   });
 
   const payload = await response.json();

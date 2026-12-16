@@ -1,4 +1,4 @@
-import { aiKey, aiModel, chatUrl } from '../libs/ai.js';
+import { aiKey, aiModel, chatUrl, chatBody } from '../libs/ai.js';
 import Transcript from '../models/Transcript.js';
 import KeywordGroup from '../models/KeywordGroup.js';
 import Keyword from '../models/Keyword.js';
@@ -135,7 +135,7 @@ export const createTranscript = async (req, res) => {
               const step1 = await fetch(chatUrl(), {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${apiKey}` },
-                body: JSON.stringify({
+                body: JSON.stringify(chatBody({
                   model: aiModel(),
                   messages: [
                     { role: 'system', content: 'You are an educational assistant. Extract 3–8 subject-specific technical or academic keywords from the transcript. Ignore common words, names, greetings, and filler. Return ONLY a JSON array of keyword strings, e.g. ["Keyword One","Keyword Two"]. No definitions.' },
@@ -143,7 +143,7 @@ export const createTranscript = async (req, res) => {
                   ],
                   temperature: 0,
                   max_tokens: 200,
-                }),
+                })),
               });
               if (!step1.ok) return [];
               const d1 = await step1.json().catch(() => ({}));
@@ -159,7 +159,7 @@ export const createTranscript = async (req, res) => {
               const step2 = await fetch(chatUrl(), {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${apiKey}` },
-                body: JSON.stringify({
+                body: JSON.stringify(chatBody({
                   model: aiModel(),
                   messages: [
                     { role: 'system', content: `You are a concise educational assistant. Write one-sentence definitions in ${langLabel}. Return ONLY valid JSON: [{"keyword":"...","definition":"..."}].` },
@@ -167,7 +167,7 @@ export const createTranscript = async (req, res) => {
                   ],
                   temperature: 0,
                   max_tokens: 500,
-                }),
+                })),
               });
               if (!step2.ok) return keywordTexts.map(k => ({ keywordText: k, definition: '' }));
               const d2 = await step2.json().catch(() => ({}));
@@ -481,12 +481,12 @@ export const createKeywords = async (req, res) => {
             'Content-Type': 'application/json',
             'Authorization': `Bearer ${apiKey}`,
           },
-          body: JSON.stringify({
+          body: JSON.stringify(chatBody({
             model: aiModel(),
             messages: [systemMsg, userMsg],
             temperature: 0,
             max_tokens: 500,
-          }),
+          })),
         });
 
         if (!resp.ok) {

@@ -1,4 +1,4 @@
-import { aiKey, aiModel, chatUrl, transcribeUrl, transcribeModel } from '../libs/ai.js';
+import { aiKey, aiModel, chatUrl, transcribeUrl, transcribeModel, chatBody } from '../libs/ai.js';
 import FormData from 'form-data';
 import axios from 'axios';
 
@@ -21,7 +21,7 @@ export const analyzeKeywordsHandler = async (req, res) => {
     const response = await fetch(chatUrl(), {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${apiKey}` },
-      body: JSON.stringify({
+      body: JSON.stringify(chatBody({
         model: aiModel(),
         temperature: 0,
         max_tokens: 500,
@@ -29,7 +29,7 @@ export const analyzeKeywordsHandler = async (req, res) => {
           { role: 'system', content: systemPrompt },
           { role: 'user', content: `Transcript:\n${transcript.substring(0, 3000)}` },
         ],
-      }),
+      })),
     });
 
     if (!response.ok) {
@@ -141,7 +141,7 @@ export const correctTranscriptHandler = async (req, res) => {
     const response = await fetch(chatUrl(), {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${apiKey}` },
-      body: JSON.stringify({
+      body: JSON.stringify(chatBody({
         model: aiModel(),
         temperature: 0.2,
         max_tokens: 2000,
@@ -149,7 +149,7 @@ export const correctTranscriptHandler = async (req, res) => {
           { role: 'system', content: systemPrompt },
           { role: 'user', content: text },
         ],
-      }),
+      })),
     });
 
     if (!response.ok) {
