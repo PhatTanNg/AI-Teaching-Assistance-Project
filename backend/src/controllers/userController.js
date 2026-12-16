@@ -29,7 +29,7 @@ export const updateMe = async (req, res) => {
     const updated = await User.findByIdAndUpdate(
       req.userId,
       patch,
-      { new: true, select: '-password' },
+      { returnDocument: 'after', select: '-password' },
     );
     return res.status(200).json({ user: updated });
   } catch (err) {

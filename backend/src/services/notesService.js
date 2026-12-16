@@ -1,4 +1,4 @@
-import { aiKey, aiModel, chatUrl, isOpenAI, chatBody } from '../libs/ai.js';
+import { aiKey, aiModel, chatUrl, isOpenAI, chatBody, aiFetch } from '../libs/ai.js';
 
 /**
  * Notes Service
@@ -83,7 +83,7 @@ RULES:
 
   if (!isOpenAI()) {
     // No web search here, so the model must not invent reference links.
-    const res = await fetch(chatUrl(), {
+    const res = await aiFetch(chatUrl(), {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${apiKey}` },
       body: JSON.stringify(chatBody({

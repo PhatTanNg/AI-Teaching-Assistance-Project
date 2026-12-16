@@ -55,6 +55,8 @@ const Transcripts = () => {
   const [notesError, setNotesError] = useState('');
   const [notesRegenerating, setNotesRegenerating] = useState(false);
   const [notesExpanded, setNotesExpanded] = useState(false);
+  const [notesReload, setNotesReload] = useState(0);
+  const [notesFailed, setNotesFailed] = useState(false);
 
   useEffect(() => {
     const loadData = async () => {
@@ -93,25 +95,46 @@ const Transcripts = () => {
   const startEdit = (field, text) => { setEditingField(field); setEditingText(text); };
   const cancelEdit = () => { setEditingField(null); setEditingText(''); };
 
-  // Fetch notes when notes section is expanded
+  // Fetch notes when the section is open, and poll while they are being written
   useEffect(() => {
     if (!notesExpanded || !selectedTranscript?._id || !token) return;
-    if (notes !== null) return; // already fetched
+    let cancelled = false;
+    let timer;
+    const load = async () => {
+      try {
+        const data = await apiClient(`/api/content/transcripts/${selectedTranscript._id}/notes`, { method: 'GET', token });
+        if (cancelled) return;
+        if (data.status === 'pending') return wait();
+        setNotes(data.notes?.text || '');
+        setNotesFailed(data.status === 'failed');
+      } catch (err) {
+        if (cancelled) return;
+        const status = err?.payload?.status;
+        if (status === 'pending') return wait();
+        if (status === 'failed') setNotesError(t('transcripts.notesFailed'));
+        else if (err?.status === 404) setNotes('');
+        else setNotesError(t('transcripts.notesFailed'));
+      }
+      setNotesLoading(false);
+      setNotesRegenerating(false);
+    };
+    const wait = () => {
+      setNotesLoading(false);
+      setNotesRegenerating(true);
+      setNotes(null);
+      timer = setTimeout(load, 4000);
+    };
     setNotesLoading(true);
     setNotesError('');
-    apiClient(`/api/content/transcripts/${selectedTranscript._id}/notes`, { method: 'GET', token })
-      .then(data => setNotes(data.notes?.text || ''))
-      .catch(err => {
-        if (err?.status === 404) setNotes('');
-        else setNotesError(t('common.error') || 'Lỗi tải ghi chú');
-      })
-      .finally(() => setNotesLoading(false));
-  }, [notesExpanded, selectedTranscript, token]);
+    load();
+    return () => { cancelled = true; clearTimeout(timer); };
+  }, [notesExpanded, selectedTranscript, token, notesReload]);
 
   // Reset notes state when a new transcript is opened
   useEffect(() => {
     setNotes(null);
     setNotesError('');
+    setNotesFailed(false);
     setNotesRegenerating(false);
     setNotesExpanded(false);
   }, [selectedTranscript?._id]);
@@ -121,9 +144,14 @@ const Transcripts = () => {
     setNotesRegenerating(true);
     setNotes(null);
     setNotesError('');
+    setNotesFailed(false);
     try {
       await apiClient(`/api/content/transcripts/${selectedTranscript._id}/notes/regenerate`, { method: 'POST', token });
-    } catch { /* ignore — backend streams response */ }
+      setNotesReload((n) => n + 1);
+    } catch (err) {
+      setNotesRegenerating(false);
+      setNotesError(err?.payload?.error || t('transcripts.notesFailed'));
+    }
   };
 
   const handleSaveEdit = async () => {
@@ -407,7 +435,7 @@ const Transcripts = () => {
                         }}
                       >
                         <BookOpen size={14} style={{ color: 'var(--accent-primary)', flexShrink: 0 }} />
-                        <span>{t('transcripts.notesLabel') || 'Ghi chú chi tiết'}</span>
+                        <span>{t('transcripts.notesLabel')}</span>
                         <span style={{ marginLeft: 'auto', fontSize: '0.75rem', color: 'var(--text-muted)' }}>
                           {notesExpanded ? '▲' : '▼'}
                         </span>
@@ -419,16 +447,16 @@ const Transcripts = () => {
                             <div className="transcript-dialog__generating" style={{ padding: '1.5rem 0' }}>
                               <div style={{ fontSize: '1.5rem', marginBottom: '0.5rem' }}>🔍</div>
                               <p style={{ fontWeight: 600, marginBottom: '0.25rem', color: 'var(--text-primary)', fontSize: '0.9rem' }}>
-                                {t('transcripts.notesGenerating') || 'Đang nghiên cứu và soạn ghi chú...'}
+                                {t('transcripts.notesGenerating')}
                               </p>
                               <p style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>
-                                {t('transcripts.notesGeneratingDesc') || 'AI đang tra cứu tài liệu trên internet để bổ sung kiến thức cho bạn.'}
+                                {t('transcripts.notesGeneratingDesc')}
                               </p>
                             </div>
                           ) : notesError ? (
                             <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: '0.5rem' }}>
                               <p style={{ color: 'var(--accent-red)', fontSize: '0.85rem' }}>{notesError}</p>
-                              <button className="btn btn--sm" onClick={handleRegenerateNotes}>Thử lại</button>
+                              <button className="btn btn--sm" onClick={handleRegenerateNotes}>{t('transcripts.notesRetry')}</button>
                             </div>
                           ) : notes ? (
                             <div className="transcript-dialog__summary-box">
@@ -439,9 +467,12 @@ const Transcripts = () => {
                                   disabled={notesRegenerating}
                                   style={{ fontSize: '0.75rem' }}
                                 >
-                                  <RefreshCw size={12} /> {notesRegenerating ? 'Đang tạo lại...' : (t('transcripts.notesRegenerate') || 'Tạo lại')}
+                                  <RefreshCw size={12} /> {t('transcripts.notesRegenerate')}
                                 </button>
                               </div>
+                              {notesFailed && (
+                                <p style={{ color: 'var(--accent-red)', fontSize: '0.8rem' }}>{t('transcripts.notesFailed')}</p>
+                              )}
                               <ReactMarkdown remarkPlugins={[remarkMath]} rehypePlugins={[rehypeKatex]}>
                                 {notes}
                               </ReactMarkdown>
@@ -450,19 +481,19 @@ const Transcripts = () => {
                             <div className="transcript-dialog__generating" style={{ padding: '1.5rem 0' }}>
                               <div style={{ fontSize: '1.5rem', marginBottom: '0.5rem' }}>🔍</div>
                               <p style={{ fontWeight: 600, marginBottom: '0.25rem', color: 'var(--text-primary)', fontSize: '0.9rem' }}>
-                                {t('transcripts.notesGenerating') || 'Đang nghiên cứu và soạn ghi chú...'}
+                                {t('transcripts.notesGenerating')}
                               </p>
                               <p style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>
-                                {t('transcripts.notesGeneratingDesc') || 'Quá trình này mất khoảng 30–60 giây.'}
+                                {t('transcripts.notesGeneratingDesc')}
                               </p>
                             </div>
                           ) : (
                             <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: '0.5rem' }}>
                               <p style={{ fontSize: '0.85rem', color: 'var(--text-muted)' }}>
-                                {t('transcripts.notesNotReadyDesc') || 'Chưa có ghi chú. Bấm nút bên dưới để tạo ngay.'}
+                                {t('transcripts.notesNotReadyDesc')}
                               </p>
                               <button className="btn btn--sm" onClick={handleRegenerateNotes}>
-                                <BookOpen size={14} /> {t('transcripts.notesGenerate') || 'Tạo ghi chú'}
+                                <BookOpen size={14} /> {t('transcripts.notesGenerate')}
                               </button>
                             </div>
                           )}

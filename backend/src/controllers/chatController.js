@@ -1,4 +1,4 @@
-import { aiKey, aiModel, chatUrl, chatBody } from '../libs/ai.js';
+import { aiKey, aiModel, chatUrl, chatBody, aiFetch } from '../libs/ai.js';
 
 const SYSTEM_PROMPT = `You are Kiki 🐒, a helpful study monkey and AI tutor for university students. Your personality:
 - Friendly, encouraging, and occasionally playful (use 🐒 or 🍌 sparingly)
@@ -46,7 +46,7 @@ export const chatStreamHandler = async (req, res) => {
   res.flushHeaders();
 
   try {
-    const openaiRes = await fetch(chatUrl(), {
+    const openaiRes = await aiFetch(chatUrl(), {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${apiKey}` },
       body: JSON.stringify(chatBody({
@@ -59,8 +59,8 @@ export const chatStreamHandler = async (req, res) => {
     });
 
     if (!openaiRes.ok) {
-      const errText = await openaiRes.text();
-      res.write(`data: [ERROR] ${errText}\n\n`);
+      const body = await openaiRes.json().catch(() => ({}));
+      res.write(`data: [ERROR] ${body.error?.message || 'AI request failed'}\n\n`);
       return res.end();
     }
 

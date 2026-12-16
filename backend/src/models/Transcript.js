@@ -23,6 +23,11 @@ const transcriptSchema = new mongoose.Schema(
       type: String,
       default: '',
     },
+    // State of the background Cornell-notes job
+    notesStatus: {
+      type: String,
+      enum: ['pending', 'ready', 'failed'],
+    },
     // Reference to a study session that groups transcript, summary and keywords
     sessionId: {
       type: mongoose.Schema.Types.ObjectId,

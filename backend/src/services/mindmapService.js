@@ -1,4 +1,4 @@
-import { aiKey, aiModel, chatUrl, chatBody } from '../libs/ai.js';
+import { aiKey, aiModel, chatUrl, chatBody, aiFetch } from '../libs/ai.js';
 import crypto from 'crypto';
 
 const MAX_TOKENS_PER_CHUNK = 3000; // ~3000 tokens ≈ ~12000 chars
@@ -27,7 +27,7 @@ function chunkText(text) {
 }
 
 async function callOpenAI(messages, retryOnce = true) {
-  const response = await fetch(chatUrl(), {
+  const response = await aiFetch(chatUrl(), {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',

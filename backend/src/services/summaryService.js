@@ -1,4 +1,4 @@
-import { aiKey, aiModel, chatUrl, chatBody } from '../libs/ai.js';
+import { aiKey, aiModel, chatUrl, chatBody, aiFetch } from '../libs/ai.js';
 
 /**
  * Summary Service
@@ -36,7 +36,7 @@ export const generateSummary = async (transcript, { subject = '', date = '', tar
     : 'Detect the language of the transcript and write ALL notes in that language (Vietnamese or English). Section headings must also be in the detected language.';
 
   try {
-    const response = await fetch(chatUrl(), {
+    const response = await aiFetch(chatUrl(), {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',

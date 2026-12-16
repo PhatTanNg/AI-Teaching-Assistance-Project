@@ -1,4 +1,4 @@
-import { aiKey, aiModel, chatUrl, chatBody } from '../libs/ai.js';
+import { aiKey, aiModel, chatUrl, chatBody, aiFetch } from '../libs/ai.js';
 import Transcript from '../models/Transcript.js';
 import KeywordGroup from '../models/KeywordGroup.js';
 import Keyword from '../models/Keyword.js';
@@ -8,6 +8,7 @@ import Lecture from '../models/Lecture.js';
 import StudySession from '../models/StudySession.js';
 import { generateSummary } from '../services/summaryService.js';
 import { generateNotes } from '../services/notesService.js';
+import { startNotesJob, notesStatusOf } from '../services/notesJobs.js';
 
 // ==================== TRANSCRIPT CONTROLLERS ====================
 
@@ -61,21 +62,32 @@ export const createTranscript = async (req, res) => {
     const updatedTranscript = await Transcript.findByIdAndUpdate(
       savedTranscript._id,
       { sessionId: session._id },
-      { new: true }
+      { returnDocument: 'after' }
     );
 
     const transcriptResponse = (updatedTranscript || savedTranscript).toObject();
     transcriptResponse.sessionId = session._id;
 
+    const noteOptions = {
+      subject: subject.trim(),
+      date: new Date().toLocaleDateString('vi-VN', { day: '2-digit', month: '2-digit', year: 'numeric' }),
+      targetLanguage: lang || '',
+    };
+
+    // Register the notes job now, so a "regenerate" click joins it instead of
+    // starting a second one. It runs after the summary to spread out AI calls.
+    let summaryFinished;
+    const afterSummary = new Promise((resolve) => { summaryFinished = resolve; });
+    startNotesJob(savedTranscript._id, session._id, async () => {
+      await afterSummary;
+      return generateNotes(rawTranscript.trim(), noteOptions);
+    });
+
     // Background tasks: generate summary, create Summary doc, extract keywords and create groups
     (async () => {
       try {
         // Summarize
-        const summaryText = await generateSummary(rawTranscript.trim(), {
-          subject: subject.trim(),
-          date: new Date().toLocaleDateString('vi-VN', { day: '2-digit', month: '2-digit', year: 'numeric' }),
-          targetLanguage: lang || '',
-        }).catch((e) => {
+        const summaryText = await generateSummary(rawTranscript.trim(), noteOptions).catch((e) => {
           console.warn('[SUMMARY] generation failed:', e?.message || e);
           return '';
         });
@@ -102,25 +114,7 @@ export const createTranscript = async (req, res) => {
           }
         }
 
-        // Generate detailed Notes (Cornell-style) with web research in parallel
-        generateNotes(rawTranscript.trim(), {
-          subject: subject.trim(),
-          date: new Date().toLocaleDateString('vi-VN', { day: '2-digit', month: '2-digit', year: 'numeric' }),
-          targetLanguage: lang || '',
-        }).then(async (notesText) => {
-          try {
-            await Notes.create({
-              transcriptId: savedTranscript._id,
-              text: notesText,
-              sessionId: session._id,
-            });
-            console.log(`[NOTES] Created Notes for transcript ${savedTranscript._id}`);
-          } catch (e) {
-            console.error('[NOTES] Failed to save Notes document:', e?.message || e);
-          }
-        }).catch((e) => {
-          console.warn('[NOTES] generation failed:', e?.message || e);
-        });
+        summaryFinished();
 
         // GPT-based keyword extraction — only educational/technical terms, in the right language
         try {
@@ -132,7 +126,7 @@ export const createTranscript = async (req, res) => {
             if (!apiKey || !text) return [];
             try {
               // Step 1: extract keyword texts only
-              const step1 = await fetch(chatUrl(), {
+              const step1 = await aiFetch(chatUrl(), {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${apiKey}` },
                 body: JSON.stringify(chatBody({
@@ -156,7 +150,7 @@ export const createTranscript = async (req, res) => {
 
               // Step 2: generate definitions with language matched to each keyword text
               const langLabel = isVietnamese(keywordTexts.join(' ')) ? 'Vietnamese' : 'English';
-              const step2 = await fetch(chatUrl(), {
+              const step2 = await aiFetch(chatUrl(), {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${apiKey}` },
                 body: JSON.stringify(chatBody({
@@ -214,6 +208,7 @@ export const createTranscript = async (req, res) => {
           console.error('[KEYWORDS] Keyword extraction/storage failed:', kwErr?.message || kwErr);
         }
       } catch (bgErr) {
+        summaryFinished(); // never leave the notes job waiting
         console.error('[BACKGROUND] Error in background tasks for transcript:', bgErr?.message || bgErr);
       }
     })();
@@ -314,7 +309,7 @@ export const updateTranscriptText = async (req, res) => {
     const transcript = await Transcript.findOneAndUpdate(
       { _id: transcriptId, userId },
       updateData,
-      { new: true }
+      { returnDocument: 'after' }
     );
 
     if (!transcript) {
@@ -475,7 +470,7 @@ export const createKeywords = async (req, res) => {
       };
 
       try {
-        const resp = await fetch(chatUrl(), {
+        const resp = await aiFetch(chatUrl(), {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',
@@ -600,7 +595,7 @@ export const addKeywordToGroup = async (req, res) => {
     const keywordGroup = await KeywordGroup.findByIdAndUpdate(
       keywordGroupId,
       { $push: { keywords: keyword._id } },
-      { new: true }
+      { returnDocument: 'after' }
     ).populate('keywords');
 
     if (!keywordGroup) {
@@ -626,7 +621,7 @@ export const updateKeywordDefinition = async (req, res) => {
     const keyword = await Keyword.findByIdAndUpdate(
       keywordId,
       { definition: definition.trim() },
-      { new: true }
+      { returnDocument: 'after' }
     );
 
     if (!keyword) {
@@ -650,7 +645,7 @@ export const removeKeywordFromGroup = async (req, res) => {
     const keywordGroup = await KeywordGroup.findByIdAndUpdate(
       keywordGroupId,
       { $pull: { keywords: keywordId } },
-      { new: true }
+      { returnDocument: 'after' }
     ).populate('keywords');
 
     if (!keywordGroup) {
@@ -785,7 +780,7 @@ export const updateSummaryText = async (req, res) => {
     const summary = await Summary.findByIdAndUpdate(
       summaryId,
       { text },
-      { new: true }
+      { returnDocument: 'after' }
     ).populate('transcriptId lectureId subjectId').populate({
       path: 'keywordGroupId',
       populate: { path: 'keywords' },
@@ -834,10 +829,14 @@ export const getNotesByTranscript = async (req, res) => {
     const transcript = await Transcript.findOne({ _id: transcriptId, userId });
     if (!transcript) return res.status(404).json({ error: 'Transcript not found' });
 
+    const status = notesStatusOf(transcript);
     const notes = await Notes.findOne({ transcriptId });
-    if (!notes) return res.status(404).json({ error: 'Notes not yet generated' });
+    if (!notes) {
+      const error = status === 'failed' ? 'Notes generation failed. Please try again.' : 'Notes not yet generated';
+      return res.status(404).json({ error, status });
+    }
 
-    res.json({ notes });
+    res.json({ notes, status: status || 'ready' });
   } catch (error) {
     console.error('Error fetching notes:', error);
     res.status(500).json({ error: 'Failed to fetch notes', details: error.message });
@@ -852,22 +851,15 @@ export const regenerateNotes = async (req, res) => {
     const transcript = await Transcript.findOne({ _id: transcriptId, userId });
     if (!transcript) return res.status(404).json({ error: 'Transcript not found' });
 
-    res.json({ message: 'Notes generation started' });
-
-    // Regenerate in background
-    generateNotes(transcript.rawTranscript, {
+    const options = {
       subject: transcript.subject || '',
       date: new Date(transcript.transcribedAt || transcript.createdAt).toLocaleDateString('vi-VN', { day: '2-digit', month: '2-digit', year: 'numeric' }),
-    }).then(async (notesText) => {
-      await Notes.findOneAndUpdate(
-        { transcriptId },
-        { text: notesText },
-        { upsert: true, new: true }
-      );
-      console.log(`[NOTES] Regenerated Notes for transcript ${transcriptId}`);
-    }).catch((e) => {
-      console.warn('[NOTES] Regeneration failed:', e?.message || e);
-    });
+    };
+
+    // Runs in the background; the client polls GET .../notes for the status.
+    startNotesJob(transcript._id, transcript.sessionId, () => generateNotes(transcript.rawTranscript, options));
+
+    res.json({ message: 'Notes generation started' });
   } catch (error) {
     console.error('Error regenerating notes:', error);
     res.status(500).json({ error: 'Failed to start notes regeneration', details: error.message });
