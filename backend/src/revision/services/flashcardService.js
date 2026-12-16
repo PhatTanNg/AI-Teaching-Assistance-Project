@@ -1,4 +1,4 @@
-import { aiKey, aiModel, chatUrl } from '../../libs/ai.js';
+import { aiKey, aiModel, chatUrl, chatBody } from '../../libs/ai.js';
 import mongoose from 'mongoose';
 import Transcript from '../../models/Transcript.js';
 import { buildFlashcardUserPrompt, flashcardSystemPrompt } from '../prompts/flashcardPrompt.js';
@@ -48,7 +48,7 @@ const callOpenAiForFlashcards = async ({ transcriptText, count, difficulty }) =>
       'Content-Type': 'application/json',
       Authorization: `Bearer ${apiKey}`,
     },
-    body: JSON.stringify({
+    body: JSON.stringify(chatBody({
       model,
       response_format: { type: 'json_object' },
       messages: [
@@ -58,7 +58,7 @@ const callOpenAiForFlashcards = async ({ transcriptText, count, difficulty }) =>
           content: buildFlashcardUserPrompt({ count, difficulty, transcriptText }),
         },
       ],
-    }),
+    })),
   });
 
   const payload = await response.json();

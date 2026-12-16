@@ -1,4 +1,4 @@
-import { aiKey, aiModel, chatUrl } from '../libs/ai.js';
+import { aiKey, aiModel, chatUrl, chatBody } from '../libs/ai.js';
 
 const SYSTEM_PROMPT = `You are Kiki 🐒, a helpful study monkey and AI tutor for university students. Your personality:
 - Friendly, encouraging, and occasionally playful (use 🐒 or 🍌 sparingly)
@@ -49,13 +49,13 @@ export const chatStreamHandler = async (req, res) => {
     const openaiRes = await fetch(chatUrl(), {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${apiKey}` },
-      body: JSON.stringify({
+      body: JSON.stringify(chatBody({
         model: aiModel(),
         stream: true,
         temperature: 0.7,
         max_tokens: 800,
         messages: buildMessages({ messages, context }),
-      }),
+      })),
     });
 
     if (!openaiRes.ok) {

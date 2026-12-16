@@ -1,4 +1,4 @@
-import { aiKey, aiModel, chatUrl } from '../libs/ai.js';
+import { aiKey, aiModel, chatUrl, chatBody } from '../libs/ai.js';
 
 /**
  * Summary Service
@@ -42,7 +42,7 @@ export const generateSummary = async (transcript, { subject = '', date = '', tar
         'Content-Type': 'application/json',
         'Authorization': `Bearer ${apiKey}`,
       },
-      body: JSON.stringify({
+      body: JSON.stringify(chatBody({
         model: aiModel(),
         messages: [
           {
@@ -88,7 +88,7 @@ RULES:
         ],
         temperature: 0.4,
         max_tokens: 1200,
-      }),
+      })),
     });
 
     if (!response.ok) {

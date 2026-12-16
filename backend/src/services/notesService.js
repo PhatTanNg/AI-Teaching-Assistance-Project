@@ -1,4 +1,4 @@
-import { aiKey, aiModel, chatUrl, isOpenAI } from '../libs/ai.js';
+import { aiKey, aiModel, chatUrl, isOpenAI, chatBody } from '../libs/ai.js';
 
 /**
  * Notes Service
@@ -86,14 +86,14 @@ RULES:
     const res = await fetch(chatUrl(), {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${apiKey}` },
-      body: JSON.stringify({
+      body: JSON.stringify(chatBody({
         model: aiModel(),
         max_tokens: 3000,
         messages: [
           { role: 'system', content: `${systemPrompt}\n\nWeb search is not available: omit the References section and never invent URLs.` },
           { role: 'user', content: `${subjectHint}\n\nTranscript:\n\n${transcript}` },
         ],
-      }),
+      })),
     });
     const body = await res.json().catch(() => ({}));
     if (!res.ok) throw new Error(body.error?.message || `AI API error: ${res.status}`);

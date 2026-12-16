@@ -1,4 +1,4 @@
-import { aiKey, aiModel, chatUrl } from '../libs/ai.js';
+import { aiKey, aiModel, chatUrl, chatBody } from '../libs/ai.js';
 import crypto from 'crypto';
 
 const MAX_TOKENS_PER_CHUNK = 3000; // ~3000 tokens ≈ ~12000 chars
@@ -33,13 +33,13 @@ async function callOpenAI(messages, retryOnce = true) {
       'Content-Type': 'application/json',
       Authorization: `Bearer ${aiKey()}`,
     },
-    body: JSON.stringify({
+    body: JSON.stringify(chatBody({
       model: aiModel(),
       messages,
       response_format: { type: 'json_object' },
       temperature: 0.3,
       max_tokens: 2000,
-    }),
+    })),
   });
 
   if (!response.ok) {
